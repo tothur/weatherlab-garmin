@@ -10,23 +10,27 @@ const WHITE=0xFFFFFF;
 const MUTED=0x9CA1AB;
 const TRACK=0x35373C;
 
+(:glance)
 function decimal(hundredths) {
     var v=(hundredths.abs()+5)/10;
     return (hundredths<0 && v>0 ? "-" : "")+(v/10)+","+(v%10);
 }
 
+(:glance)
 function localInfo(data,zone,k) {
     var shifts=data["z"][zone], offset=0;
     for (var i=0;i<shifts.size() && shifts[i]<=k;i+=2) { offset=shifts[i+1]; }
     return Gregorian.utcInfo(new Time.Moment(data["start"]+(k+1)*21600+offset*60),Time.FORMAT_SHORT);
 }
 
+(:glance)
+const weather=["Derült","Gyengén felhős","Felhős","Borult","Eső","Havazás","Havas eső","Csapadék"];
+
 class Forecast extends WeatherState {
     var fonts={}, logo;
     const days=["","V","H","K","Sze","Cs","P","Szo"];
     const full=["","Vasárnap","Hétfő","Kedd","Szerda","Csütörtök","Péntek","Szombat"];
     const months=["","JAN","FEB","MÁR","ÁPR","MÁJ","JÚN","JÚL","AUG","SZE","OKT","NOV","DEC"];
-    const weather=["Derült","Gyengén felhős","Felhős","Borult","Eső","Havazás","Havas eső","Csapadék"];
 
     function initialize() {
         WeatherState.initialize();

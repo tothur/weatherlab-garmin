@@ -8,6 +8,14 @@ A Hungarian Connect IQ watch app for the 416 × 416 epix (Gen 2). The three scre
 
 Download [WeatherLab.prg](https://github.com/tothur/weatherlab-garmin/releases/latest/download/WeatherLab.prg) and copy it over USB to `GARMIN/APPS` on the watch. Disconnect and open WeatherLab from the apps list. On macOS use an MTP-capable file transfer client if the watch does not appear in Finder. Use current watch firmware with Connect IQ 4.2.1 or later and a connected phone running Garmin Connect for downloads.
 
+## Glance (1.1.0)
+
+Open WeatherLab once to select a place or acquire GPS. Add WeatherLab to the watch’s glance loop. The glance shows the last selected place, forecast time in that place, temperature, condition and six-hour precipitation. Select it to open the full app and update your GPS location.
+
+The glance uses cached data first. When shown, it checks for a new forecast if the last successful download is at least three hours old. Failed attempts are limited to once every 15 minutes per point. It never starts GPS. **Régi adat** marks a run older than 36 hours. If there is no usable forecast, press START to open WeatherLab.
+
+[Beta package](https://github.com/tothur/weatherlab-garmin/releases/latest/download/WeatherLabBeta.iq) · [iPad upload kit](https://github.com/tothur/weatherlab-garmin/releases/latest/download/WeatherLab-iPad.zip)
+
 ## Controls
 
 - **UP / DOWN** or vertical swipe switches screens.
@@ -32,6 +40,7 @@ The checked-in catalog is sufficient for a normal build. Set CIQ_HOME to the SDK
 connectiq
 monkeydo bin/WeatherLab.prg epix2 -t
 ./build.sh -r
+./build-beta.sh
 ```
 
 The [forecast workflow](https://github.com/tothur/weatherlab-garmin/actions/workflows/forecast.yml) checks the public core.gz several times daily. A successful export replaces the Pages site. Scheduled checks skip unchanged cycles. Check [cycle.json](https://tothur.github.io/weatherlab-garmin/cycle.json) for the initialization in YYYYMMDDHH UTC and point count. Manually dispatch the workflow to republish a corrected cycle.

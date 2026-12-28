@@ -78,3 +78,30 @@ function nearAndFar(logger) {
     Test.assertEqual(v.status,"Frissítés…");
     return true;
 }
+
+(:test)
+function glanceRendering(logger) {
+    var g=Toybox.Application.getApp().getGlanceView()[0] as WeatherGlance;
+    var buf=Toybox.Graphics.createBufferedBitmap({:width=>274,:height=>103}).get();
+    var dc=buf.getDc();
+    g.onUpdate(dc);
+    g.place=searchCities("Biskupin")[0];
+    var start=1798416000;
+    var d={"id"=>g.place[2],"start"=>start,"z"=>{g.place[5]=>[0,60]},
+           "t"=>[],"p"=>[],"c"=>[],"total"=>[]};
+    for (var k=0;k<60;k++) {
+        d["t"].add(-1234); d["p"].add(1567); d["c"].add(k%8);
+        if (k%4==0) { d["total"].add(6268); }
+    }
+    g.data=d;
+    Test.assertEqual(forecastStep(d,start+21600),0);
+    Test.assertEqual(forecastStep(d,start+21601),1);
+    Test.assertEqual(forecastStep(d,start+60*21600),59);
+    for (var j=0;j<=8;j++) { g.render(dc,start+j*21600+1); }
+    g.render(dc,start+60*21600+1);
+    var f=Toybox.Graphics.getVectorFont({:face=>"RobotoCondensedBold",:size=>25});
+    var name=g.fit(dc,g.place[3],f,195);
+    Test.assert(name.length()<g.place[3].length());
+    Test.assert(dc.getTextWidthInPixels(name,f)<=195);
+    return true;
+}

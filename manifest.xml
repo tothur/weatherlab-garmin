@@ -1,5 +1,5 @@
 <iq:manifest version="3" xmlns:iq="http://www.garmin.com/xml/connectiq">
-  <iq:application id="add86745ba054466ad71cc3f47214c81" type="watch-app" name="@Strings.AppName" entry="WeatherLab" launcherIcon="@Drawables.Icon" minApiLevel="4.2.1" version="1.0.0">
+  <iq:application id="add86745ba054466ad71cc3f47214c81" type="watch-app" name="@Strings.AppName" entry="WeatherLab" launcherIcon="@Drawables.Icon" minApiLevel="4.2.1" version="1.1.0">
     <iq:products><iq:product id="epix2"/></iq:products>
     <iq:permissions><iq:uses-permission id="Positioning"/><iq:uses-permission id="Communications"/></iq:permissions>
     <iq:languages><iq:language>eng</iq:language><iq:language>hun</iq:language></iq:languages>

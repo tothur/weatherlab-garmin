@@ -8,9 +8,11 @@ import Toybox.Lang;
 import Toybox.Math;
 using Toybox.Application.Storage as Store;
 
+(:glance)
 class WeatherLab extends Application.AppBase {
     var view;
     function initialize() { AppBase.initialize(); }
+    function getGlanceView() { return [new WeatherGlance()]; }
     function getInitialView() {
         view=new Forecast();
         return [view,new Controls(view)];
@@ -20,6 +22,7 @@ class WeatherLab extends Application.AppBase {
     }
 }
 
+(:glance)
 function valid(data,place) {
     if (!(data instanceof Dictionary) || !place[2].equals(data["id"]) ||
         !(data["start"] instanceof Number) || !(data["z"] instanceof Dictionary) ||
@@ -95,7 +98,7 @@ class WeatherState extends WatchUi.View {
     function currentStep() {
         step=0;
         if (data!=null) {
-            step=greater(0,lesser(59,(Time.now().value()-data["start"]-1)/21600));
+            step=forecastStep(data,Time.now().value());
         }
     }
     function choose(row,manual) {
@@ -113,7 +116,7 @@ class WeatherState extends WatchUi.View {
         if (id!=requestId) { return; }
         if (code==200 && valid(body,place) && (data==null || body["start"]>=data["start"])) {
             data=body;
-            Store.setValue("cache",data);
+            savePoint(data);
             status="";
             if (!browsing) { currentStep(); }
         } else { status="Offline"; }
@@ -127,6 +130,7 @@ class WeatherState extends WatchUi.View {
     }
 }
 
+(:glance)
 class PointRequest {
     var owner,id;
     function initialize(v,n) { owner=v; id=n; }
@@ -177,5 +181,7 @@ class Controls extends WatchUi.BehaviorDelegate {
 }
 
 // Math.min and Math.max are missing on the epix2 runtime.
+(:glance)
 function lesser(a,b) { return a<b ? a : b; }
+(:glance)
 function greater(a,b) { return a>b ? a : b; }
