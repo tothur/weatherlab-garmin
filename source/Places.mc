@@ -27,7 +27,11 @@ function resolvePosition(lat,lon) {
 }
 
 function searchCities(text) {
-    var query=text.toLower(), ascii="";
+    var start=0, end=text.length();
+    while (start<end && text.substring(start,start+1).equals(" ")) { start++; }
+    while (end>start && text.substring(end-1,end).equals(" ")) { end--; }
+    if (start==end) { return []; }
+    var query=text.substring(start,end).toLower(), ascii="";
     var accents="áéíóöőúüű", letters="aeiooouuu";
     for (var i=0;i<query.length();i++) {
         var ch=query.substring(i,i+1);
@@ -49,35 +53,58 @@ function searchCities(text) {
     return first;
 }
 
-function showPlaces(view,rows) {
-    var menu=new WatchUi.Menu2({:title=>"Helyszín"});
-    menu.addItem(new WatchUi.MenuItem("Jelenlegi hely","GPS",:gps,null));
-    menu.addItem(new WatchUi.MenuItem("Keresés",rows!=null && rows.size()==0 ? "Nincs találat" : null,:search,null));
-    if (rows==null) { rows=WatchUi.loadResource(getCities()[0]).slice(0,8); }
-    for (var j=0;j<rows.size();j++) {
-        menu.addItem(new WatchUi.MenuItem(rows[j][3],rows[j][4],j,null));
-    }
-    WatchUi.pushView(menu,new PlacesDelegate(view,rows),WatchUi.SLIDE_UP);
+function showPlaces(view) {
+    var delegate=new PlacesDelegate(view);
+    WatchUi.pushView(delegate.menu,delegate,WatchUi.SLIDE_UP);
 }
 
 class PlacesDelegate extends WatchUi.Menu2InputDelegate {
-    var view, rows;
-    function initialize(v,r) { Menu2InputDelegate.initialize(); view=v; rows=r; }
+    var view, rows, menu;
+    function initialize(v) {
+        Menu2InputDelegate.initialize();
+        view=v;
+        menu=new WatchUi.Menu2({:title=>"Helyszín"});
+        rows=WatchUi.loadResource(getCities()[0]).slice(0,8);
+        addActions();
+        addPlaces();
+    }
+    function addActions() {
+        menu.addItem(new WatchUi.MenuItem("Jelenlegi hely","GPS",:gps,null));
+        menu.addItem(new WatchUi.MenuItem("Keresés",null,:search,null));
+    }
+    function addPlaces() {
+        for (var j=0;j<rows.size();j++) {
+            menu.addItem(new WatchUi.MenuItem(rows[j][3],rows[j][4],j,null));
+        }
+    }
+    function results(matches) {
+        // Keep both actions in the menu so it never becomes empty. The
+        // TextPicker owns dismissal and reveals this same menu on return.
+        menu.setFocus(1);
+        for (var j=rows.size()+1;j>=2;j--) { menu.deleteItem(j); }
+        rows=matches;
+        menu.setTitle(rows.size()==0 ? "Nincs találat" : "Találatok");
+        addPlaces();
+        menu.setFocus(rows.size()==0 ? 1 : 2);
+        WatchUi.requestUpdate();
+    }
     function onSelect(item) {
         var id=item.getId();
-        WatchUi.popView(WatchUi.SLIDE_IMMEDIATE);
         if (id==:search) {
-            WatchUi.pushView(new WatchUi.TextPicker(""),new SearchDelegate(view),WatchUi.SLIDE_UP);
-        } else if (id==:gps) { view.locate(); }
+            WatchUi.pushView(new WatchUi.TextPicker(""),new SearchDelegate(self),WatchUi.SLIDE_UP);
+            return;
+        }
+        WatchUi.popView(WatchUi.SLIDE_IMMEDIATE);
+        if (id==:gps) { view.locate(); }
         else { view.choose(rows[id],true); }
     }
 }
 
 class SearchDelegate extends WatchUi.TextPickerDelegate {
-    var view;
-    function initialize(v) { TextPickerDelegate.initialize(); view=v; }
+    var places;
+    function initialize(parent) { TextPickerDelegate.initialize(); places=parent; }
     function onTextEntered(text,changed) {
-        showPlaces(view,searchCities(text));
+        places.results(searchCities(text));
         return true;
     }
     function onCancel() { return true; }

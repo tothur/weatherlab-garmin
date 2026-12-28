@@ -147,7 +147,7 @@ class PointRequest {
 class Controls extends WatchUi.BehaviorDelegate {
     var view;
     function initialize(v) { BehaviorDelegate.initialize(); view=v; }
-    function onMenu() { showPlaces(view,null); return true; }
+    function onMenu() { showPlaces(view); return true; }
     function onSelect() {
         if (view.page==0 || view.data==null) { return onMenu(); }
         view.browsing=!view.browsing;

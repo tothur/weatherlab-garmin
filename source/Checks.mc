@@ -105,3 +105,24 @@ function glanceRendering(logger) {
     Test.assert(dc.getTextWidthInPixels(name,f)<=195);
     return true;
 }
+
+(:test)
+function searchSubmission(logger) {
+    var places=new PlacesDelegate(new Forecast());
+    var menu=places.menu;
+    var picker=new SearchDelegate(places);
+    Test.assert(picker.onTextEntered("  Budapest ",true));
+    Test.assertEqual(menu.getItem(2).getLabel(),"Budapest");
+    Test.assertEqual(menu.getItem(2).getId(),0);
+    Test.assert(picker.onTextEntered("Bécs",true));
+    Test.assertEqual(menu.getItem(2).getLabel(),"Vienna");
+    Test.assert(picker.onCancel());
+    Test.assertEqual(menu.getItem(2).getLabel(),"Vienna");
+    Test.assert(picker.onTextEntered("zzzzqqq",true));
+    Test.assertEqual(places.rows.size(),0);
+    Test.assertEqual(menu.getItem(1).getId(),:search);
+    Test.assert(picker.onTextEntered("debrec",true));
+    Test.assertEqual(menu.getItem(2).getLabel(),"Debrecen");
+    Test.assertEqual(places.rows[menu.getItem(2).getId()][3],"Debrecen");
+    return true;
+}
