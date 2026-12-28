@@ -1,4 +1,5 @@
 """Build small, stable Connect IQ payloads from WeatherLab core.gz."""
+import math
 import base64, datetime as dt, gzip, json, struct, sys, unicodedata
 from pathlib import Path
 from zoneinfo import ZoneInfo
@@ -66,10 +67,19 @@ def build(path, generate):
             zones[i].update(regional)
         payload = dict(id=keys[i], start=int(start.timestamp()),
                        z={tz:offsets[tz] for tz in sorted(zones[i])},
-                       t=[],p=[],c=[],total=[])
+                       t=[],p=[],c=[],total=[],wind=[],bearing=[],feels=[],
+                       lat=y,lon=x-360 if x>180 else x)
         for j in range(60):
             k = i*60+j
-            t,p,_,_,cloud = struct.unpack_from('<5h',raw,k*16)
+            t,p,speed,bearing,cloud,_,dew = struct.unpack_from('<7h',raw,k*16)
+            assert speed>=0 and 0<=bearing<=3600
+            payload['wind'].append((speed+50)//100)
+            payload['bearing'].append(((bearing+5)//10)%360)
+            # Steadman shade apparent temperature. Dew point gives vapour
+            # pressure in hPa, and 10 m wind is converted from km/h to m/s.
+            td = dew/100
+            vapour = 6.105*math.exp(17.27*td/(237.7+td))
+            payload['feels'].append(round(t+33*vapour-0.7*speed/3.6-400))
             s = struct.unpack_from('<H',snow,k*4)[0]
             assert -11000<t<7000 and 0<=p and 0<=cloud<=10001
             mm = p*p/1e6
