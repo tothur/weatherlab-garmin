@@ -1,0 +1,44 @@
+# WeatherLab for Garmin epix (Gen 2)
+
+A Hungarian Connect IQ watch app for the 416 × 416 epix (Gen 2). The three screens show a forecast at one time, a four-point temperature and precipitation chart, and 15 days in five-day groups.
+
+**Experimental forecast. Never use it for safety decisions.** This is model output, not an observation or warning service.
+
+## Install
+
+Download [WeatherLab.prg](https://github.com/tothur/weatherlab-garmin/releases/latest/download/WeatherLab.prg) and copy it over USB to `GARMIN/APPS` on the watch. Disconnect and open WeatherLab from the apps list. On macOS use an MTP-capable file transfer client if the watch does not appear in Finder. Use current watch firmware with Connect IQ 4.2.1 or later and a connected phone running Garmin Connect for downloads.
+
+## Controls
+
+- **UP / DOWN** or vertical swipe switches screens.
+- **START** on the overview, a tap on the heading, or hold **UP/MENU** for places. Choose **Keresés** and type a city or part of its name. Short queries show a limited list, so add letters as needed. A manual selection persists. Choose **Jelenlegi hely** to resume GPS on launch.
+- **START** on the chart or outlook toggles browsing with UP / DOWN. **BACK** leaves browsing. Horizontal swipes step through forecast times or five-day groups. The first two screens share a selected time.
+- The first launch waits up to 30 seconds for GPS. You can pick a city while waiting. The last matching download is cached. **Nincs GPS** means no fix, **Offline** means a refresh failed, and **Régi adat** means the model initialization is over 36 hours old. Reopen to refresh.
+
+GPS matching happens on the watch. Within 44–54° N and 8–26° E the nearest model point supplies the weather and the closest catalog place supplies the name and time zone. Elsewhere the nearest supported city supplies both, which may be far away. The request to GitHub Pages identifies a model grid point, which reveals the approximate area. Raw GPS coordinates stay on the watch.
+
+## Forecast conventions
+
+The overview opens at the next available six-hour endpoint. Temperatures are in °C and precipitation in mm of water equivalent accumulated over the preceding six hours. Times are local to the selected place. The chart and daily outlook group samples by WeatherLab's UTC forecast day (06, 12, 18 and 00 UTC the following day). The day label uses the local date at 12 UTC. Daily ranges use the lowest and highest of these four samples, so extremes between samples can be missed. Daily precipitation sums all four intervals.
+
+Data from [WeatherLab](https://tothur.github.io/Weather-Lab/), using locally run ECMWF AIFS Single 2.0 and [ECMWF Open Data](https://www.ecmwf.int/en/forecasts/datasets/open-data) under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The exporter decodes, rounds and groups forecasts and derives condition labels. The logo and place catalog come from WeatherLab.
+
+## Build and update
+
+The checked-in catalog is sufficient for a normal build. Set CIQ_HOME to the SDK root and CIQ_KEY to your own signing key, or use the macOS defaults in build.sh. Install the epix2 device in SDK Manager.
+
+```sh
+./build.sh --unit-test
+connectiq
+monkeydo bin/WeatherLab.prg epix2 -t
+./build.sh -r
+```
+
+The [forecast workflow](https://github.com/tothur/weatherlab-garmin/actions/workflows/forecast.yml) checks the public core.gz several times daily. A successful export replaces the Pages site. Scheduled checks skip unchanged cycles. Check [cycle.json](https://tothur.github.io/weatherlab-garmin/cycle.json) for the initialization in YYYYMMDDHH UTC and point count. Manually dispatch the workflow to republish a corrected cycle.
+
+Regenerate the embedded catalog when supported places or grid geometry change, then rebuild the app. Use Python 3.9+ with IANA time zone data.
+
+```sh
+curl -fsSL https://tothur.github.io/Weather-Lab/core.gz -o core.gz
+python3 tools/feed.py core.gz --catalog
+```

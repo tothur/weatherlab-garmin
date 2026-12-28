@@ -1,0 +1,5 @@
+<resources>
+<string id="AppName">WeatherLab</string>
+<bitmap id="Icon" filename="icon.png"/>
+<bitmap id="Logo" filename="logo.png"/>
+</resources>

@@ -1,0 +1,181 @@
+import Toybox.Application;
+import Toybox.WatchUi;
+import Toybox.Communications;
+import Toybox.Position;
+import Toybox.Time;
+import Toybox.Timer;
+import Toybox.Lang;
+import Toybox.Math;
+using Toybox.Application.Storage as Store;
+
+class WeatherLab extends Application.AppBase {
+    var view;
+    function initialize() { AppBase.initialize(); }
+    function getInitialView() {
+        view=new Forecast();
+        return [view,new Controls(view)];
+    }
+    function onStop(state) {
+        if (view!=null) { view.stopGps(); }
+    }
+}
+
+function valid(data,place) {
+    if (!(data instanceof Dictionary) || !place[2].equals(data["id"]) ||
+        !(data["start"] instanceof Number) || !(data["z"] instanceof Dictionary) ||
+        !(data["z"][place[5]] instanceof Array)) { return false; }
+    var fields=["t","p","c","total"];
+    for (var i=0;i<4;i++) {
+        var a=data[fields[i]];
+        if (!(a instanceof Array) || a.size()!=(i==3 ? 15 : 60)) { return false; }
+        for (var j=0;j<a.size();j++) {
+            if (!(a[j] instanceof Number) || (i==2 && (a[j]<0 || a[j]>7))) { return false; }
+        }
+    }
+    return true;
+}
+
+class WeatherState extends WatchUi.View {
+    var data, place, page=0, step=0, browsing=false, status="", started=false;
+    var timer, locating=false, requestId=0;
+    function initialize() { View.initialize(); }
+    function onShow() {
+        if (started) { return; }
+        started=true;
+        var selected=Store.getValue("manual");
+        if (selected!=null) { choose(selected,true); }
+        else { locate(); }
+    }
+    function stopGps() {
+        if (locating) {
+            locating=false;
+            timer.stop();
+            try { Position.enableLocationEvents(Position.LOCATION_DISABLE,null); }
+            catch (e) { /* GPS permission can be unavailable. */ }
+        }
+    }
+    function locate() {
+        stopGps();
+        Store.deleteValue("manual");
+        requestId++;
+        status="GPS…";
+        place=Store.getValue("lastGps");
+        restore();
+        timer=new Timer.Timer();
+        locating=true;
+        timer.start(method(:timeout),30000,false);
+        try { Position.enableLocationEvents(Position.LOCATION_ONE_SHOT,method(:fix)); }
+        catch (e) { timeout(); }
+    }
+    function timeout() as Void {
+        stopGps();
+        status="Nincs GPS";
+        WatchUi.requestUpdate();
+    }
+    function fix(info as Position.Info) as Void {
+        if (!locating) { return; }
+        if (info.position==null || info.accuracy==Position.QUALITY_NOT_AVAILABLE ||
+            info.accuracy==Position.QUALITY_LAST_KNOWN) {
+            timeout(); return;
+        }
+        stopGps();
+        var xy=info.position.toDegrees();
+        choose(resolvePosition(xy[0],xy[1]),false);
+    }
+    function restore() {
+        data=null;
+        if (place!=null) {
+            var cache=Store.getValue("cache");
+            if (valid(cache,place)) { data=cache; }
+        }
+        page=0; browsing=false;
+        currentStep();
+        WatchUi.requestUpdate();
+    }
+    function currentStep() {
+        step=0;
+        if (data!=null) {
+            step=greater(0,lesser(59,(Time.now().value()-data["start"]-1)/21600));
+        }
+    }
+    function choose(row,manual) {
+        stopGps();
+        place=row;
+        Store.setValue(manual ? "manual" : "lastGps",place);
+        status="Frissítés…";
+        restore();
+        requestId++;
+        var req=new PointRequest(self,requestId);
+        try { req.fetch(place[2]); }
+        catch (e) { received(requestId,-1,null); }
+    }
+    function received(id,code,body) {
+        if (id!=requestId) { return; }
+        if (code==200 && valid(body,place) && (data==null || body["start"]>=data["start"])) {
+            data=body;
+            Store.setValue("cache",data);
+            status="";
+            if (!browsing) { currentStep(); }
+        } else { status="Offline"; }
+        WatchUi.requestUpdate();
+    }
+    function move(delta) {
+        if (data==null) { return; }
+        if (page==2) { step=((step/20+delta+3)%3)*20; }
+        else { step=(step+delta+60)%60; }
+        WatchUi.requestUpdate();
+    }
+}
+
+class PointRequest {
+    var owner,id;
+    function initialize(v,n) { owner=v; id=n; }
+    function fetch(key) {
+        var url="https://tothur.github.io/weatherlab-garmin/"+key+".json";
+        Communications.makeWebRequest(url,null,{
+            :method=>Communications.HTTP_REQUEST_METHOD_GET,
+            :responseType=>Communications.HTTP_RESPONSE_CONTENT_TYPE_JSON
+        },method(:done));
+    }
+    function done(code as Number,body as Null or Dictionary or String or ByteArray or Toybox.PersistedContent.Iterator) as Void { owner.received(id,code,body); }
+}
+
+class Controls extends WatchUi.BehaviorDelegate {
+    var view;
+    function initialize(v) { BehaviorDelegate.initialize(); view=v; }
+    function onMenu() { showPlaces(view,null); return true; }
+    function onSelect() {
+        if (view.page==0 || view.data==null) { return onMenu(); }
+        view.browsing=!view.browsing;
+        WatchUi.requestUpdate();
+        return true;
+    }
+    function onBack() {
+        if (!view.browsing) { return false; }
+        view.browsing=false; WatchUi.requestUpdate(); return true;
+    }
+    function change(delta) {
+        if (view.browsing) { view.move(delta); }
+        else { view.page=(view.page+delta+3)%3; WatchUi.requestUpdate(); }
+        return true;
+    }
+    function onNextPage() { return change(1); }
+    function onPreviousPage() { return change(-1); }
+    function onSwipe(event) {
+        var dir=event.getDirection();
+        if (dir==WatchUi.SWIPE_LEFT || dir==WatchUi.SWIPE_RIGHT) {
+            view.move(dir==WatchUi.SWIPE_LEFT ? 1 : -1);
+            return true;
+        }
+        view.browsing=false;
+        return change(dir==WatchUi.SWIPE_UP ? 1 : -1);
+    }
+    function onTap(event) {
+        if (event.getCoordinates()[1]<100) { return onMenu(); }
+        return onSelect();
+    }
+}
+
+// Math.min and Math.max are missing on the epix2 runtime.
+function lesser(a,b) { return a<b ? a : b; }
+function greater(a,b) { return a>b ? a : b; }

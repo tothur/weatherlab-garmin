@@ -1,0 +1,80 @@
+import Toybox.Test;
+import Toybox.WatchUi;
+(:test)
+function cities(logger) {
+    var p=resolvePosition(47.498,19.04);
+    Test.assertEqual(p[3],"Budapest");
+    Test.assertEqual(p[2],"1920000_4763464");
+    Test.assertEqual(resolvePosition(48.21,16.37)[3],"Vienna");
+    Test.assertEqual(searchCities("Bécs")[0][3],"Vienna");
+    Test.assertEqual(searchCities("Biskupin")[0][4],"PL");
+    return true;
+}
+(:test)
+function paging(logger) {
+    var v=new Forecast();
+    v.data={};
+    var c=new Controls(v);
+    c.onNextPage();
+    Test.assertEqual(v.page,1);
+    c.onSelect(); c.onNextPage();
+    Test.assertEqual(v.step,1);
+    c.onBack(); c.onNextPage();
+    Test.assertEqual(v.page,2);
+    v.move(1); Test.assertEqual(v.step,20);
+    v.move(1); Test.assertEqual(v.step,40);
+    v.move(1); Test.assertEqual(v.step,0);
+    return true;
+}
+
+(:test)
+function renderScreens(logger) {
+    var buf=Toybox.Graphics.createBufferedBitmap({:width=>416,:height=>416}).get();
+    var dc=buf.getDc();
+    var v=new Forecast();
+    v.onUpdate(dc);
+    v.place=searchCities("Biskupin")[0];
+    var d={"id"=>v.place[2],"start"=>1798416000,"z"=>{v.place[5]=>[0,60]},
+           "t"=>[],"p"=>[],"c"=>[],"total"=>[]};
+    for (var k=0;k<60;k++) {
+        d["t"].add([70,364,446,458][k%4]);
+        d["p"].add([51,27,159,2][k%4]);
+        d["c"].add(k%8);
+        if (k%4==0) { d["total"].add(239); }
+    }
+    Test.assert(valid(d,v.place));
+    Test.assert(!valid(d,resolvePosition(47.498,19.04)));
+    v.data=d;
+    v.currentStep();
+    Test.assertEqual(v.clock(v.info(2)),"19:00");
+    Test.assertEqual(v.dateTag(v.info(3)),"DEC 29");
+    Test.assertEqual(decimal(-156),"-1,6");
+    logger.debug("4,5 width="+v.width(dc,"4,5",136)+" height="+dc.getFontHeight(v.font(136)));
+    logger.debug("Title width="+v.width(dc,"Budapest",34));
+    for (var page=0;page<3;page++) {
+        v.page=page;
+        for (var n=0;n<4;n++) {
+            v.step=[2,20,40,59][n];
+            v.onUpdate(dc);
+        }
+    }
+    v.timeout();
+    Test.assertEqual(v.status,"Nincs GPS");
+    v.received(0,-1,null);
+    Test.assertEqual(v.status,"Offline");
+    Test.assert(v.data!=null);
+    return true;
+}
+(:test)
+function nearAndFar(logger) {
+    var p=resolvePosition(47.61,18.64);
+    Test.assert(p[3].find("Near ")==null);
+    var remote=resolvePosition(-33.87,151.21);
+    Test.assertEqual(remote[3],"Sydney");
+    Test.assertEqual(remote[2],searchCities("Sydney")[0][2]);
+    var v=new Forecast();
+    v.status="Frissítés…"; v.requestId=2;
+    v.received(1,-1,null);
+    Test.assertEqual(v.status,"Frissítés…");
+    return true;
+}
