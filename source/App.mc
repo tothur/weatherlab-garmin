@@ -28,7 +28,11 @@ function valid(data,place) {
         !(data["start"] instanceof Number) || !(data["z"] instanceof Dictionary) ||
         !(data["z"][place[5]] instanceof Array)) { return false; }
     var fields=["t","p","c","total"];
-    for (var i=0;i<4;i++) {
+    // Older installs may still have the original four-field cache.
+    if (data["wind"]!=null || data["bearing"]!=null || data["feels"]!=null) {
+        fields.addAll(["wind","bearing","feels"]);
+    }
+    for (var i=0;i<fields.size();i++) {
         var a=data[fields[i]];
         if (!(a instanceof Array) || a.size()!=(i==3 ? 15 : 60)) { return false; }
         for (var j=0;j<a.size();j++) {
@@ -40,8 +44,9 @@ function valid(data,place) {
 
 class WeatherState extends WatchUi.View {
     var data, place, page=0, step=0, browsing=false, status="", started=false;
+    var env, feeling=false;
     var timer, locating=false, requestId=0;
-    function initialize() { View.initialize(); }
+    function initialize() { View.initialize(); env=new Environment(); }
     function onShow() {
         if (started) { return; }
         started=true;
@@ -91,7 +96,7 @@ class WeatherState extends WatchUi.View {
             var cache=Store.getValue("cache");
             if (valid(cache,place)) { data=cache; }
         }
-        page=0; browsing=false;
+        page=0; browsing=false; feeling=false; env.reset();
         currentStep();
         WatchUi.requestUpdate();
     }
@@ -119,13 +124,20 @@ class WeatherState extends WatchUi.View {
             savePoint(data);
             status="";
             if (!browsing) { currentStep(); }
+            loadDay();
         } else { status="Offline"; }
         WatchUi.requestUpdate();
     }
+    function loadDay() {
+        if (page==3 && data!=null && place!=null) {
+            env.load(place,data,isoDate(localInfo(data,place[5],step)));
+        }
+    }
     function move(delta) {
         if (data==null) { return; }
-        if (page==2) { step=((step/20+delta+3)%3)*20; }
-        else { step=(step+delta+60)%60; }
+        if (page==4) { step=((step/20+delta+3)%3)*20; }
+        else { step=(step+delta*(page==3 ? 4 : 1)+60)%60; }
+        loadDay();
         WatchUi.requestUpdate();
     }
 }
@@ -160,7 +172,7 @@ class Controls extends WatchUi.BehaviorDelegate {
     }
     function change(delta) {
         if (view.browsing) { view.move(delta); }
-        else { view.page=(view.page+delta+3)%3; WatchUi.requestUpdate(); }
+        else { view.page=(view.page+delta+5)%5; view.loadDay(); WatchUi.requestUpdate(); }
         return true;
     }
     function onNextPage() { return change(1); }
@@ -175,7 +187,11 @@ class Controls extends WatchUi.BehaviorDelegate {
         return change(dir==WatchUi.SWIPE_UP ? 1 : -1);
     }
     function onTap(event) {
-        if (event.getCoordinates()[1]<100) { return onMenu(); }
+        var y=event.getCoordinates()[1];
+        if (y<90) { return onMenu(); }
+        if (view.page==0 && view.data!=null && y>=130 && y<=265 && view.data["feels"]!=null) {
+            view.feeling=!view.feeling; WatchUi.requestUpdate(); return true;
+        }
         return onSelect();
     }
 }

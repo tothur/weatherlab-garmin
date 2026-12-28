@@ -7,6 +7,7 @@ function cities(logger) {
     Test.assertEqual(p[2],"1920000_4763464");
     Test.assertEqual(resolvePosition(48.21,16.37)[3],"Vienna");
     Test.assertEqual(searchCities("Bécs")[0][3],"Vienna");
+    Test.assertEqual(searchCities("München")[0][3],"Munich");
     Test.assertEqual(searchCities("Biskupin")[0][4],"PL");
     return true;
 }
@@ -21,6 +22,9 @@ function paging(logger) {
     Test.assertEqual(v.step,1);
     c.onBack(); c.onNextPage();
     Test.assertEqual(v.page,2);
+    c.onNextPage(); Test.assertEqual(v.page,3);
+    v.move(1); Test.assertEqual(v.step,5);
+    c.onNextPage(); Test.assertEqual(v.page,4);
     v.move(1); Test.assertEqual(v.step,20);
     v.move(1); Test.assertEqual(v.step,40);
     v.move(1); Test.assertEqual(v.step,0);
@@ -45,13 +49,25 @@ function renderScreens(logger) {
     Test.assert(valid(d,v.place));
     Test.assert(!valid(d,resolvePosition(47.498,19.04)));
     v.data=d;
+    for (var page=0;page<5;page++) { v.page=page; v.onUpdate(dc); }
+    v.page=0;
+    d["wind"]=[]; Test.assert(!valid(d,v.place)); d["bearing"]=[]; d["feels"]=[];
+    for (var i=0;i<60;i++) {
+        d["wind"].add(14); d["bearing"].add((i*45)%360); d["feels"].add(-1234);
+    }
+    Test.assert(valid(d,v.place));
+    v.env.day={"values"=>[0,0,0,0,0,0,0,0,0,30,80,110,45,25,15,10,0,0,0,0,0,0,0,0],"peak"=>110,"at"=>11,"rise"=>"07:31","set"=>"15:59"};
+    v.data=d;
+    v.feeling=true;
+    v.onUpdate(dc);
+    v.feeling=false;
     v.currentStep();
     Test.assertEqual(v.clock(v.info(2)),"19:00");
     Test.assertEqual(v.dateTag(v.info(3)),"DEC 29");
     Test.assertEqual(decimal(-156),"-1,6");
     logger.debug("4,5 width="+v.width(dc,"4,5",136)+" height="+dc.getFontHeight(v.font(136)));
     logger.debug("Title width="+v.width(dc,"Budapest",34));
-    for (var page=0;page<3;page++) {
+    for (var page=0;page<5;page++) {
         v.page=page;
         for (var n=0;n<4;n++) {
             v.step=[2,20,40,59][n];
@@ -124,5 +140,39 @@ function searchSubmission(logger) {
     Test.assert(picker.onTextEntered("debrec",true));
     Test.assertEqual(menu.getItem(2).getLabel(),"Debrecen");
     Test.assertEqual(places.rows[menu.getItem(2).getId()][3],"Debrecen");
+    return true;
+}
+
+(:test)
+function uvCoverage(logger) {
+    var hours=new [24],times=[],date="2026-12-28";
+    for (var i=0;i<24;i++) {
+        hours[i]=i==11 ? 1.1 : 0.0;
+        times.add(date+"T"+i.format("%02d")+":00");
+    }
+    var body={"hourly"=>{"uv_index"=>hours,"time"=>times},
+              "daily"=>{"sunrise"=>[date+"T07:31"],"sunset"=>[date+"T15:59"]}};
+    var d=decodeUV(body,date);
+    Test.assertEqual(d["peak"],110);
+    Test.assertEqual(d["at"],11);
+    Test.assertEqual(d["rise"],"07:31");
+    Test.assertEqual(d["set"],"15:59");
+    Test.assert(decodeUV(body,"2026-12-29")==null);
+    hours[2]=null;
+    Test.assert(decodeUV(body,date)==null);
+    var env=new Environment();
+    env.day=d; env.received(0,null);
+    Test.assert(env.failed && env.day==d);
+    env.reset(); env.received(0,d);
+    Test.assert(env.day==null);
+    return true;
+}
+
+(:test)
+function savedPlaces(logger) {
+    var p=searchCities("Budapest")[0], q=searchCities("Debrecen")[0];
+    Test.assertEqual(favIndex([p,q],q),1);
+    Test.assertEqual(favIndex([p],q),-1);
+    Test.assertEqual(utcStamp(1798416000),"12.28  00:00 UTC");
     return true;
 }

@@ -1,4 +1,7 @@
 import Toybox.Math;
+import Toybox.Time;
+import Toybox.Time.Gregorian;
+using Toybox.Application.Storage as Saved;
 import Toybox.WatchUi;
 
 // Rows contain latitude, longitude, stable feed key, name, country, zone, aliases.
@@ -22,6 +25,7 @@ function resolvePosition(lat,lon) {
     var place=nearestRow(getCities(),lat,lon);
     if (lat>=44 && lat<=54 && lon>=8 && lon<=26) {
         place[2]=nearestRow(getGrid(),lat,lon)[2];
+        place.add(true); // A GPS grid selection, including when saved as a favourite.
     }
     return place;
 }
@@ -38,13 +42,19 @@ function searchCities(text) {
         var pos=accents.find(ch);
         ascii+=(pos==null ? ch : letters.substring(pos,pos+1));
     }
+    // Catalog entries already contain folded names and aliases. Only use
+    // the original spelling as a fallback for other accented scripts.
+    var original=false;
+    for (var k=0;k<ascii.length();k++) {
+        if (ascii.substring(k,k+1).toCharArray()[0].toNumber()>127) { original=true; break; }
+    }
     var chunks=getCities(), first=[], other=[];
     for (var n=0;n<chunks.size();n++) {
         var rows=WatchUi.loadResource(chunks[n]);
         for (var j=0;j<rows.size();j++) {
             var r=rows[j], match=r[6].find(ascii);
-            if (match==0 || r[3].toLower().find(query)==0) {
-                if (r[3].toLower().equals(query)) { var exact=[r]; exact.addAll(first); first=exact; }
+            if (match==0 || (original && r[3].toLower().find(query)==0)) {
+                if ((match==0 && r[6].find("|")==ascii.length()) || (original && r[3].toLower().equals(query))) { var exact=[r]; exact.addAll(first); first=exact; }
                 else if (first.size()<25) { first.add(r); }
             } else if (match!=null && other.size()<15) { other.add(r); }
         }
@@ -53,19 +63,41 @@ function searchCities(text) {
     return first;
 }
 
+function favIndex(list,p) {
+    for (var i=0;i<list.size();i++) {
+        if (list[i][2].equals(p[2]) && list[i][3].equals(p[3])) { return i; }
+    }
+    return -1;
+}
+
+function utcStamp(value) {
+    if (value==null) { return "—"; }
+    var t=Gregorian.utcInfo(new Time.Moment(value),Time.FORMAT_SHORT);
+    return t.month.format("%02d")+"."+t.day.format("%02d")+"  "+t.hour.format("%02d")+":"+t.min.format("%02d")+" UTC";
+}
+
 function showPlaces(view) {
     var delegate=new PlacesDelegate(view);
     WatchUi.pushView(delegate.menu,delegate,WatchUi.SLIDE_UP);
 }
 
 class PlacesDelegate extends WatchUi.Menu2InputDelegate {
-    var view, rows, menu;
+    var view, rows, menu, extras=0, favourites;
     function initialize(v) {
         Menu2InputDelegate.initialize();
         view=v;
         menu=new WatchUi.Menu2({:title=>"Helyszín"});
-        rows=WatchUi.loadResource(getCities()[0]).slice(0,8);
+        favourites=Saved.getValue("favorites");
+        if (favourites==null) { favourites=[]; }
+        rows=favourites.size()>0 ? favourites : WatchUi.loadResource(getCities()[0]).slice(0,8);
         addActions();
+        if (view.place!=null) {
+            var remove=favIndex(favourites,view.place)>=0;
+            menu.addItem(new WatchUi.MenuItem(remove ? "Kedvenc törlése" : "Mentés",view.place[3],:save,null));
+            extras++;
+        }
+        menu.addItem(new WatchUi.MenuItem("Információ","Adatfrissítés",:info,null));
+        extras++;
         addPlaces();
     }
     function addActions() {
@@ -74,14 +106,15 @@ class PlacesDelegate extends WatchUi.Menu2InputDelegate {
     }
     function addPlaces() {
         for (var j=0;j<rows.size();j++) {
-            menu.addItem(new WatchUi.MenuItem(rows[j][3],rows[j][4],j,null));
+            menu.addItem(new WatchUi.MenuItem(rows[j][3],rows==favourites ? "Kedvenc · "+rows[j][4] : rows[j][4],j,null));
         }
     }
     function results(matches) {
         // Keep both actions in the menu so it never becomes empty. The
         // TextPicker owns dismissal and reveals this same menu on return.
         menu.setFocus(1);
-        for (var j=rows.size()+1;j>=2;j--) { menu.deleteItem(j); }
+        for (var j=rows.size()+1+extras;j>=2;j--) { menu.deleteItem(j); }
+        extras=0;
         rows=matches;
         menu.setTitle(rows.size()==0 ? "Nincs találat" : "Találatok");
         addPlaces();
@@ -92,6 +125,26 @@ class PlacesDelegate extends WatchUi.Menu2InputDelegate {
         var id=item.getId();
         if (id==:search) {
             WatchUi.pushView(new WatchUi.TextPicker(""),new SearchDelegate(self),WatchUi.SLIDE_UP);
+            return;
+        }
+        if (id==:info) {
+            var info=new WatchUi.Menu2({:title=>"Információ"});
+            var run=view.data==null ? null : view.data["start"];
+            info.addItem(new WatchUi.MenuItem("AIFS Single 2.0",utcStamp(run),:run,null));
+            info.addItem(new WatchUi.MenuItem("Letöltve",utcStamp(run==null ? null : Saved.getValue("checked")),:sync,null));
+            info.addItem(new WatchUi.MenuItem("UV és napidők","Open-Meteo",:uv,null));
+            info.addItem(new WatchUi.MenuItem("Csapadék","Előző 6 óra",:rain,null));
+            info.addItem(new WatchUi.MenuItem("WeatherLab","Kísérleti előrejelzés",:about,null));
+            WatchUi.pushView(info,new WatchUi.Menu2InputDelegate(),WatchUi.SLIDE_UP);
+            return;
+        }
+        if (id==:save) {
+            var index=favIndex(favourites,view.place);
+            if (index>=0) { favourites.remove(favourites[index]); }
+            else { favourites.add(view.place); }
+            Saved.setValue("favorites",favourites);
+            var fresh=new PlacesDelegate(view);
+            WatchUi.switchToView(fresh.menu,fresh,WatchUi.SLIDE_IMMEDIATE);
             return;
         }
         WatchUi.popView(WatchUi.SLIDE_IMMEDIATE);

@@ -34,7 +34,7 @@ class WeatherGlance extends WatchUi.GlanceView {
         var saved=Cache.getValue("cache") as Toybox.Lang.Dictionary or Null;
         if (valid(saved,place)) { data=saved; }
         var now=Time.now().value(), checked=Cache.getValue("checked");
-        if (data!=null && checked!=null && now>=checked && now-checked<10800) { return; }
+        if (data!=null && data["wind"]!=null && checked!=null && now>=checked && now-checked<10800) { return; }
         // Throttle failed or interrupted attempts when scrolling through the loop.
         var attempt=Cache.getValue("glanceAttempt");
         if (attempt!=null && place[2].equals(attempt[0]) &&
@@ -88,11 +88,12 @@ class WeatherGlance extends WatchUi.GlanceView {
         var stamp=d.hour.format("%02d")+":"+d.min.format("%02d");
         line(dc,name,h*15/100,25,0xFFFFFF,false,w-75);
         line(dc,stamp,h*15/100,23,0xE2FF24,true,70);
-        line(dc,decimal(data["t"][k])+"°C",h/2,41,0xE2FF24,false,w/2);
-        line(dc,decimal(data["p"][k])+" mm / 6 h",h/2,23,0x13DDF7,true,w/2-3);
+        line(dc,decimal(data["t"][k])+"°C",h/2,41,0xFFFFFF,false,w/2);
+        line(dc,decimal(data["p"][k])+" mm",h/2,23,0x13DDF7,true,w/2-3);
         var stale=now-data["start"]>129600;
         line(dc,weather[data["c"][k]],h*84/100,23,0xFFFFFF,false,w-97);
-        line(dc,stale ? "Régi adat" : "WeatherLab",h*84/100,19,
-             stale ? 0xFFBD54 : 0xA7AAB1,true,94);
+        var wind=data["wind"]==null ? "WeatherLab" : data["wind"][k]+" km/h";
+        line(dc,stale ? "Régi adat" : wind,h*84/100,21,
+             stale ? 0xFFBD54 : 0xFFFFFF,true,94);
     }
 }

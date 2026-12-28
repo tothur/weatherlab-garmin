@@ -1,6 +1,6 @@
 # WeatherLab for Garmin epix (Gen 2)
 
-A Hungarian Connect IQ watch app for the 416 × 416 epix (Gen 2). The three screens show a forecast at one time, a four-point temperature and precipitation chart, and 15 days in five-day groups.
+A Hungarian Connect IQ watch app for the 416 × 416 epix (Gen 2). Five screens cover the forecast overview, temperature and precipitation, wind, hourly UV with sunrise and sunset, and 15 days in five-day groups.
 
 **Experimental forecast. Never use it for safety decisions.** This is model output, not an observation or warning service.
 
@@ -8,9 +8,9 @@ A Hungarian Connect IQ watch app for the 416 × 416 epix (Gen 2). The three scre
 
 Download [WeatherLab.prg](https://github.com/tothur/weatherlab-garmin/releases/latest/download/WeatherLab.prg) and copy it over USB to `GARMIN/APPS` on the watch. Disconnect and open WeatherLab from the apps list. On macOS use an MTP-capable file transfer client if the watch does not appear in Finder. Use current watch firmware with Connect IQ 4.2.1 or later and a connected phone running Garmin Connect for downloads.
 
-## Glance (1.1.0)
+## Glance
 
-Open WeatherLab once to select a place or acquire GPS. Add WeatherLab to the watch’s glance loop. The glance shows the last selected place, forecast time in that place, temperature, condition and six-hour precipitation. Select it to open the full app and update your GPS location.
+Open WeatherLab once to select a place or acquire GPS. Add WeatherLab to the watch’s glance loop. The glance shows the last selected place, forecast time in that place, temperature, condition, wind speed and six-hour precipitation. Select it to open the full app and update your GPS location.
 
 The glance uses cached data first. When shown, it checks for a new forecast if the last successful download is at least three hours old. Failed attempts are limited to once every 15 minutes per point. It never starts GPS. **Régi adat** marks a run older than 36 hours. If there is no usable forecast, press START to open WeatherLab.
 
@@ -20,14 +20,22 @@ The glance uses cached data first. When shown, it checks for a new forecast if t
 
 - **UP / DOWN** or vertical swipe switches screens.
 - **START** on the overview, a tap on the heading, or hold **UP/MENU** for places. Choose **Keresés** and type a city or part of its name. Short queries show a limited list, so add letters as needed. A manual selection persists. Choose **Jelenlegi hely** to resume GPS on launch.
-- **START** on the chart or outlook toggles browsing with UP / DOWN. **BACK** leaves browsing. Horizontal swipes step through forecast times or five-day groups. The first two screens share a selected time.
+- Tap the large temperature to toggle the estimated feels-like temperature in shade. Tap again to restore the normal reading.
+- Choose **Mentés** to save the displayed location. Saved places replace the starter list. Select a saved place and choose **Kedvenc törlése** to remove it. **Információ** shows model initialization and the most recent successful forecast download in UTC.
+- **START** on any detail screen toggles browsing with UP / DOWN. **BACK** leaves browsing. Horizontal swipes step by six hours on the overview, trend and wind pages, one day on UV, or five days on the outlook. A raised +1 indicates the next local date.
 - The first launch waits up to 30 seconds for GPS. You can pick a city while waiting. The last matching download is cached. **Nincs GPS** means no fix, **Offline** means a refresh failed, and **Régi adat** means the model initialization is over 36 hours old. Reopen to refresh.
 
 GPS matching happens on the watch. Within 44–54° N and 8–26° E the nearest model point supplies the weather and the closest catalog place supplies the name and time zone. Elsewhere the nearest supported city supplies both, which may be far away. The request to GitHub Pages identifies a model grid point, which reveals the approximate area. Raw GPS coordinates stay on the watch.
 
+## Wind, feels-like temperature and UV
+
+Wind is the 10 m forecast in km/h. Bearings and names give the source direction and arrows show downwind flow. The [shade apparent temperature](https://etrp.wmo.int/pluginfile.php/14647/mod_resource/content/1/heat%20stress%20activity.pdf#page=39) combines temperature, vapour pressure from dew point and wind speed. It excludes direct sun.
+
+Opening UV requests a single local day of hourly UV index and sunrise/sunset from [Open-Meteo](https://open-meteo.com/) ([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)). The request uses catalog coordinates for cities or model coordinates for regional GPS points. The graph shows the peak hourly forecast and its first occurrence. Bar heights scale to the day. Incomplete days show **Nincs UV-adat**. The most recent complete day has a separate three-hour cache. A failed refresh can show a matching saved day for up to 24 hours, labelled **mentett**. This feed is independent of WeatherLab downloads.
+
 ## Forecast conventions
 
-The overview opens at the next available six-hour endpoint. Temperatures are in °C and precipitation in mm of water equivalent accumulated over the preceding six hours. Times are local to the selected place. The chart and daily outlook group samples by WeatherLab's UTC forecast day (06, 12, 18 and 00 UTC the following day). The day label uses the local date at 12 UTC. Daily ranges use the lowest and highest of these four samples, so extremes between samples can be missed. Daily precipitation sums all four intervals.
+The overview opens at the next available six-hour endpoint. Temperatures are in °C and precipitation in mm of water equivalent accumulated over the preceding six hours. Times are local to the selected place. The chart and daily outlook group samples by WeatherLab's UTC forecast day (06, 12, 18 and 00 UTC the following day). The outlook day label uses the local date at 12 UTC. Daily ranges use the lowest and highest of these four samples, so extremes between samples can be missed. Daily precipitation sums all four intervals.
 
 Data from [WeatherLab](https://tothur.github.io/Weather-Lab/), using locally run ECMWF AIFS Single 2.0 and [ECMWF Open Data](https://www.ecmwf.int/en/forecasts/datasets/open-data) under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The exporter decodes, rounds and groups forecasts and derives condition labels. The logo and place catalog come from WeatherLab.
 
