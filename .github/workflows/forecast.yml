@@ -1,0 +1,41 @@
+name: WeatherLab point forecasts
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['tools/feed.py', '.github/workflows/forecast.yml']
+  schedule:
+    - cron: '15,45 7-10 * * *'
+    - cron: '20 12,15,19 * * *'
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency:
+  group: forecast-pages
+  cancel-in-progress: false
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: github-pages
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Validate WeatherLab and split into watch-sized JSON
+        id: build
+        run: |
+          curl -fsSL --retry 2 --max-time 60 https://tothur.github.io/Weather-Lab/core.gz -o core.gz
+          python3 tools/feed.py core.gz
+          if [[ "$GITHUB_EVENT_NAME" == schedule ]]; then
+            curl -fsSL --retry 1 --max-time 15 https://tothur.github.io/weatherlab-garmin/cycle.json -o previous.json || true
+            if cmp -s previous.json site/cycle.json; then echo 'skip=true' >> "$GITHUB_OUTPUT"; fi
+          fi
+      - uses: actions/upload-pages-artifact@v3
+        if: steps.build.outputs.skip != 'true'
+        with:
+          path: site
+          retention-days: 1
+      - uses: actions/deploy-pages@v4
+        if: steps.build.outputs.skip != 'true'
