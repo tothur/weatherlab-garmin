@@ -82,6 +82,46 @@ function showPlaces(view) {
     WatchUi.pushView(delegate.menu,delegate,WatchUi.SLIDE_UP);
 }
 
+class SettingsDelegate extends WatchUi.Menu2InputDelegate {
+    var view, menu;
+    function initialize(v) {
+        Menu2InputDelegate.initialize();
+        view=v;
+        menu=new WatchUi.Menu2({:title=>tr("Settings","Beállítások")});
+        menu.addItem(new WatchUi.MenuItem(tr("Location","Helyszín"),view.place==null ? null : view.place[3],:location,null));
+        menu.addItem(new WatchUi.MenuItem(tr("Information","Információ"),tr("Forecast updates","Adatfrissítés"),:info,null));
+        menu.addItem(new WatchUi.MenuItem(tr("Language","Nyelv"),languageName(languageChoice()),:language,null));
+    }
+    function onSelect(item) {
+        var id=item.getId();
+        if (id==:location) {
+            var places=new PlacesDelegate(view);
+            WatchUi.switchToView(places.menu,places,WatchUi.SLIDE_UP);
+            return;
+        }
+        if (id==:language) {
+            var languages=new WatchUi.Menu2({:title=>"Language / Nyelv"});
+            for (var n=0;n<3;n++) {
+                languages.addItem(new WatchUi.MenuItem(languageName(n),null,n,null));
+            }
+            languages.setFocus(languageChoice());
+            WatchUi.switchToView(languages,new LanguageDelegate(),WatchUi.SLIDE_IMMEDIATE);
+            return;
+        }
+        if (id==:info) {
+            var info=new WatchUi.Menu2({:title=>tr("Information","Információ")});
+            var run=view.data==null ? null : view.data["start"];
+            info.addItem(new WatchUi.MenuItem("AIFS Single 2.0",utcStamp(run),:run,null));
+            info.addItem(new WatchUi.MenuItem(tr("Downloaded","Letöltve"),utcStamp(run==null ? null : Saved.getValue("checked")),:sync,null));
+            info.addItem(new WatchUi.MenuItem(tr("UV and daylight","UV és napidők"),"Open-Meteo",:uv,null));
+            info.addItem(new WatchUi.MenuItem(tr("Precipitation","Csapadék"),tr("Previous 6 hours","Előző 6 óra"),:rain,null));
+            info.addItem(new WatchUi.MenuItem("WeatherLab",tr("Experimental forecast","Kísérleti előrejelzés"),:about,null));
+            WatchUi.pushView(info,new WatchUi.Menu2InputDelegate(),WatchUi.SLIDE_UP);
+            return;
+        }
+    }
+}
+
 class PlacesDelegate extends WatchUi.Menu2InputDelegate {
     var view, rows, menu, extras=0, favourites;
     function initialize(v) {
@@ -97,10 +137,6 @@ class PlacesDelegate extends WatchUi.Menu2InputDelegate {
             menu.addItem(new WatchUi.MenuItem(remove ? tr("Remove favourite","Kedvenc törlése") : tr("Save favourite","Mentés"),view.place[3],:save,null));
             extras++;
         }
-        menu.addItem(new WatchUi.MenuItem(tr("Information","Információ"),tr("Forecast updates","Adatfrissítés"),:info,null));
-        extras++;
-        menu.addItem(new WatchUi.MenuItem(tr("Language","Nyelv"),languageName(languageChoice()),:language,null));
-        extras++;
         addPlaces();
     }
     function addActions() {
@@ -128,26 +164,6 @@ class PlacesDelegate extends WatchUi.Menu2InputDelegate {
         var id=item.getId();
         if (id==:search) {
             WatchUi.pushView(new WatchUi.TextPicker(""),new SearchDelegate(self),WatchUi.SLIDE_UP);
-            return;
-        }
-        if (id==:language) {
-            var languages=new WatchUi.Menu2({:title=>"Language / Nyelv"});
-            for (var n=0;n<3;n++) {
-                languages.addItem(new WatchUi.MenuItem(languageName(n),null,n,null));
-            }
-            languages.setFocus(languageChoice());
-            WatchUi.switchToView(languages,new LanguageDelegate(),WatchUi.SLIDE_IMMEDIATE);
-            return;
-        }
-        if (id==:info) {
-            var info=new WatchUi.Menu2({:title=>tr("Information","Információ")});
-            var run=view.data==null ? null : view.data["start"];
-            info.addItem(new WatchUi.MenuItem("AIFS Single 2.0",utcStamp(run),:run,null));
-            info.addItem(new WatchUi.MenuItem(tr("Downloaded","Letöltve"),utcStamp(run==null ? null : Saved.getValue("checked")),:sync,null));
-            info.addItem(new WatchUi.MenuItem(tr("UV and daylight","UV és napidők"),"Open-Meteo",:uv,null));
-            info.addItem(new WatchUi.MenuItem(tr("Precipitation","Csapadék"),tr("Previous 6 hours","Előző 6 óra"),:rain,null));
-            info.addItem(new WatchUi.MenuItem("WeatherLab",tr("Experimental forecast","Kísérleti előrejelzés"),:about,null));
-            WatchUi.pushView(info,new WatchUi.Menu2InputDelegate(),WatchUi.SLIDE_UP);
             return;
         }
         if (id==:save) {

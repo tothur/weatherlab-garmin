@@ -18,9 +18,9 @@ function paging(logger) {
     var c=new Controls(v);
     c.onNextPage();
     Test.assertEqual(v.page,1);
-    c.onSelect(); c.onNextPage();
+    c.onKey(new ControlEvent(0,0)); c.onNextPage();
     Test.assertEqual(v.step,1);
-    c.onSelect(); c.onNextPage();
+    c.onKey(new ControlEvent(0,0)); c.onNextPage();
     Test.assertEqual(v.page,2);
     c.onNextPage(); Test.assertEqual(v.page,3);
     v.move(1); Test.assertEqual(v.step,5);
@@ -178,6 +178,14 @@ function savedPlaces(logger) {
 }
 
 (:test)
+class ControlEvent {
+    var xy;
+    function initialize(x,y) { xy=[x,y]; }
+    function getCoordinates() { return xy; }
+    function getKey() { return WatchUi.KEY_ENTER; }
+}
+
+(:test)
 function returnToNow(logger) {
     var v=new Forecast();
     var c=new Controls(v);
@@ -196,12 +204,18 @@ function returnToNow(logger) {
         Test.assertEqual(v.step,2);
         Test.assert(!v.pinned && !v.browsing && !c.onBack());
         v.move(-1);
-        Test.assert(c.tapAt(208,375));
+        Test.assert(c.onTap(new ControlEvent(208,375)));
         Test.assertEqual(v.step,2);
         Test.assertEqual(v.page,i);
     }
     v.page=1;
-    c.onSelect(); c.onNextPage(); c.onSelect();
+    v.move(1);
+    Test.assert(c.onTap(new ControlEvent(259,344)) && !v.away());
+    v.move(1);
+    Test.assert(c.onHold(new ControlEvent(259,375)) && !v.away());
+    v.move(1);
+    Test.assert(c.onSelect() && !v.away());
+    c.onKey(new ControlEvent(0,0)); c.onNextPage(); c.onKey(new ControlEvent(0,0));
     Test.assert(!v.browsing && v.pinned);
     c.onNextPage();
     Test.assertEqual(v.step,3);
@@ -238,7 +252,11 @@ function translations(logger) {
         hungarian=i==1;
         var places=new PlacesDelegate(view);
         Test.assertEqual(places.menu.getItem(1).getLabel(),i==0 ? "Search" : "Keresés");
-        Test.assertEqual(places.menu.getItem(3).getLabel(),i==0 ? "Language" : "Nyelv");
+        var settings=new SettingsDelegate(view);
+        Test.assertEqual(settings.menu.getItem(0).getId(),:location);
+        Test.assertEqual(settings.menu.getItem(1).getId(),:info);
+        Test.assertEqual(places.menu.getItem(2).getId(),0);
+        Test.assertEqual(settings.menu.getItem(2).getLabel(),i==0 ? "Language" : "Nyelv");
         Test.assertEqual(view.statusText(),i==0 ? "Updating…" : "Frissítés…");
         Test.assertEqual(conditionName(4),i==0 ? "Rain" : "Eső");
         Test.assertEqual(decimal(-156),i==0 ? "-1.6" : "-1,6");

@@ -213,9 +213,25 @@ class PointRequest {
 class Controls extends WatchUi.BehaviorDelegate {
     var view;
     function initialize(v) { BehaviorDelegate.initialize(); view=v; }
-    function onMenu() { showPlaces(view); return true; }
+    function onMenu() {
+        var settings=new SettingsDelegate(view);
+        WatchUi.pushView(settings.menu,settings,WatchUi.SLIDE_UP);
+        return true;
+    }
+    function onKey(event) {
+        var key=event.getKey();
+        if (key==WatchUi.KEY_ENTER || key==WatchUi.KEY_START) { return startAction(); }
+        return false;
+    }
+    // A tap can map to Select without coordinates. Keep hardware START
+    // independent so it can still finish browsing at a future time.
     function onSelect() {
-        if (view.page==0 || view.data==null) { return onMenu(); }
+        if (view.away()) { return onBack(); }
+        return startAction();
+    }
+    function startAction() {
+        if (view.data==null) { showPlaces(view); return true; }
+        if (view.page==0) { return onMenu(); }
         view.browsing=!view.browsing;
         WatchUi.requestUpdate();
         return true;
@@ -243,18 +259,22 @@ class Controls extends WatchUi.BehaviorDelegate {
     }
     function onTap(event) {
         var xy=event.getCoordinates();
-        return tapAt(xy[0],xy[1]);
-    }
-    function tapAt(x,y) {
-        if (y>=354 && x>=93 && x<=323 && view.away()) {
-            view.backToNow();
-            return true;
-        }
-        if (y<90) { return onMenu(); }
+        var y=xy[1];
+        if (resetFromFooter(y)) { return true; }
+        if (y<90) { showPlaces(view); return true; }
         if (view.page==0 && view.data!=null && y>=130 && y<=265 && view.data["feels"]!=null) {
             view.feeling=!view.feeling; WatchUi.requestUpdate(); return true;
         }
-        return onSelect();
+        return startAction();
+    }
+    function onHold(event) {
+        return resetFromFooter(event.getCoordinates()[1]);
+    }
+    function resetFromFooter(y) {
+        // Accept the whole bottom arc, including the offset warning layout.
+        if (y<334 || !view.away()) { return false; }
+        view.backToNow();
+        return true;
     }
 }
 
