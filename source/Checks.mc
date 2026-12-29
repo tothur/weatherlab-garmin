@@ -64,7 +64,7 @@ function renderScreens(logger) {
     v.currentStep();
     Test.assertEqual(v.clock(v.info(2)),"19:00");
     Test.assertEqual(v.dateTag(v.info(3)),"DEC 29");
-    Test.assertEqual(decimal(-156),"-1,6");
+    Test.assertEqual(decimal(-156),tr("-1.6","-1,6"));
     logger.debug("4,5 width="+v.width(dc,"4,5",136)+" height="+dc.getFontHeight(v.font(136)));
     logger.debug("Title width="+v.width(dc,"Budapest",34));
     for (var page=0;page<5;page++) {
@@ -75,9 +75,9 @@ function renderScreens(logger) {
         }
     }
     v.timeout();
-    Test.assertEqual(v.status,"Nincs GPS");
+    Test.assertEqual(v.statusText(),tr("No GPS","Nincs GPS"));
     v.received(0,-1,null);
-    Test.assertEqual(v.status,"Offline");
+    Test.assertEqual(v.statusText(),"Offline");
     Test.assert(v.data!=null);
     return true;
 }
@@ -89,9 +89,9 @@ function nearAndFar(logger) {
     Test.assertEqual(remote[3],"Sydney");
     Test.assertEqual(remote[2],searchCities("Sydney")[0][2]);
     var v=new Forecast();
-    v.status="Frissítés…"; v.requestId=2;
+    v.status=:loading; v.requestId=2;
     v.received(1,-1,null);
-    Test.assertEqual(v.status,"Frissítés…");
+    Test.assertEqual(v.statusText(),tr("Updating…","Frissítés…"));
     return true;
 }
 
@@ -173,7 +173,7 @@ function savedPlaces(logger) {
     var p=searchCities("Budapest")[0], q=searchCities("Debrecen")[0];
     Test.assertEqual(favIndex([p,q],q),1);
     Test.assertEqual(favIndex([p],q),-1);
-    Test.assertEqual(utcStamp(1798416000),"12.28  00:00 UTC");
+    Test.assertEqual(utcStamp(1798416000),tr("DEC 28  00:00 UTC","12.28  00:00 UTC"));
     return true;
 }
 
@@ -220,5 +220,32 @@ function returnToNow(logger) {
     v.page=4;
     v.move(1); v.move(1); v.move(1);
     Test.assertEqual(v.step,5);
+    return true;
+}
+
+(:test)
+function translations(logger) {
+    var system=Toybox.System.LANGUAGE_HUN;
+    Test.assert(useHungarian(0,system));
+    Test.assert(!useHungarian(0,Toybox.System.LANGUAGE_ENG));
+    Test.assert(!useHungarian(0,Toybox.System.LANGUAGE_FRE));
+    Test.assert(!useHungarian(1,system));
+    Test.assert(useHungarian(2,Toybox.System.LANGUAGE_ENG));
+    var original=hungarian;
+    var view=new Forecast();
+    view.status=:loading;
+    for (var i=0;i<2;i++) {
+        hungarian=i==1;
+        var places=new PlacesDelegate(view);
+        Test.assertEqual(places.menu.getItem(1).getLabel(),i==0 ? "Search" : "Keresés");
+        Test.assertEqual(places.menu.getItem(3).getLabel(),i==0 ? "Language" : "Nyelv");
+        Test.assertEqual(view.statusText(),i==0 ? "Updating…" : "Frissítés…");
+        Test.assertEqual(conditionName(4),i==0 ? "Rain" : "Eső");
+        Test.assertEqual(decimal(-156),i==0 ? "-1.6" : "-1,6");
+        Test.assertEqual(utcStamp(1798416000),i==0 ? "DEC 28  00:00 UTC" : "12.28  00:00 UTC");
+        renderScreens(logger);
+        glanceRendering(logger);
+    }
+    hungarian=original;
     return true;
 }

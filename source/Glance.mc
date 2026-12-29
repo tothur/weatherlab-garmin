@@ -26,6 +26,7 @@ class WeatherGlance extends WatchUi.GlanceView {
     function initialize() { GlanceView.initialize(); }
 
     function onShow() {
+        loadLanguage();
         visible=true;
         serial++;
         place=glancePlace();
@@ -91,9 +92,9 @@ class WeatherGlance extends WatchUi.GlanceView {
         line(dc,decimal(data["t"][k])+"°C",h/2,41,0xFFFFFF,false,w/2);
         line(dc,decimal(data["p"][k])+" mm",h/2,23,0x13DDF7,true,w/2-3);
         var stale=now-data["start"]>129600;
-        line(dc,weather[data["c"][k]],h*84/100,23,0xFFFFFF,false,w-97);
+        line(dc,conditionName(data["c"][k]),h*84/100,23,0xFFFFFF,false,w-97);
         var wind=data["wind"]==null ? "WeatherLab" : data["wind"][k]+" km/h";
-        line(dc,stale ? "Régi adat" : wind,h*84/100,21,
+        line(dc,stale ? tr("Old data","Régi adat") : wind,h*84/100,21,
              stale ? 0xFFBD54 : 0xFFFFFF,true,94);
     }
 }

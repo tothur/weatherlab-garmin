@@ -13,7 +13,7 @@ const TRACK=0x35373C;
 (:glance)
 function decimal(hundredths) {
     var v=(hundredths.abs()+5)/10;
-    return (hundredths<0 && v>0 ? "-" : "")+(v/10)+","+(v%10);
+    return (hundredths<0 && v>0 ? "-" : "")+(v/10)+tr(".",",")+(v%10);
 }
 
 (:glance)
@@ -23,14 +23,8 @@ function localInfo(data,zone,k) {
     return Gregorian.utcInfo(new Time.Moment(data["start"]+(k+1)*21600+offset*60),Time.FORMAT_SHORT);
 }
 
-(:glance)
-const weather=["Derült","Gyengén felhős","Felhős","Borult","Eső","Havazás","Havas eső","Csapadék"];
-
 class Forecast extends WeatherState {
     var fonts={}, logo;
-    const days=["","V","H","K","Sze","Cs","P","Szo"];
-    const full=["","Vasárnap","Hétfő","Kedd","Szerda","Csütörtök","Péntek","Szombat"];
-    const months=["","JAN","FEB","MÁR","ÁPR","MÁJ","JÚN","JÚL","AUG","SZE","OKT","NOV","DEC"];
 
     function initialize() {
         WeatherState.initialize();
@@ -83,8 +77,8 @@ class Forecast extends WeatherState {
         dc.setAntiAlias(true);
         header(dc);
         if (data==null) {
-            label(dc,208,175,38,LIME,status);
-            label(dc,208,236,26,WHITE,"START · Helyszín");
+            label(dc,208,175,38,LIME,statusText());
+            label(dc,208,236,26,WHITE,tr("START · Location","START · Helyszín"));
             label(dc,208,279,20,MUTED,"WeatherLab · AIFS");
             return;
         }
@@ -93,17 +87,17 @@ class Forecast extends WeatherState {
         else if (page==2) { windPage(dc); }
         else if (page==3) { uvPage(dc); }
         else { outlook(dc); }
-        var note=status;
-        if (Time.now().value()>data["start"]+129600) { note="Régi adat"; }
+        var note=statusText();
+        if (Time.now().value()>data["start"]+129600) { note=tr("Old data","Régi adat"); }
         if (away()) {
             var warning=!note.equals("");
             var x=warning ? 259 : 208;
             ink(dc,LIME);
             dc.fillRoundedRectangle(x-44,359,88,32,16);
-            label(dc,x,375,22,0,"MOST");
+            label(dc,x,375,22,0,tr("NOW","MOST"));
             if (warning) { label(dc,158,375,19,WHITE,note); }
         } else if (!note.equals("") || browsing) {
-            label(dc,208,373,20,LIME,note.equals("") ? "‹   Böngészés   ›" : note);
+            label(dc,208,373,20,LIME,note.equals("") ? tr("‹   Browse   ›","‹   Böngészés   ›") : note);
         } else {
             for (var i=0;i<5;i++) {
                 ink(dc,page==i ? LIME : TRACK);
@@ -112,11 +106,11 @@ class Forecast extends WeatherState {
         }
     }
     function info(k) { return localInfo(data,place[5],k); }
-    function dateTag(d) { return months[d.month]+" "+d.day; }
+    function dateTag(d) { return tr(monthsEN[d.month],monthsHU[d.month])+" "+d.day; }
     function clock(d) { return d.hour.format("%02d")+":"+d.min.format("%02d"); }
     function overview(dc) {
         var d=info(step);
-        var day=step<4 ? full[d.day_of_week] : dateTag(d);
+        var day=step<4 ? tr(fullEN[d.day_of_week],fullHU[d.day_of_week]) : dateTag(d);
         label(dc,208,110,32,LIME,day+" · "+clock(d));
         var apparent=feeling && data["feels"]!=null;
         var t=decimal(data[apparent ? "feels" : "t"][step]);
@@ -125,11 +119,11 @@ class Forecast extends WeatherState {
         label(dc,178,189,size,WHITE,t);
         label(dc,184+width(dc,t,size)/2+26,166,52,WHITE,"°C");
         var c=data["c"][step];
-        if (apparent) { label(dc,208,280,29,LIME,"Hőérzet · árnyék"); }
+        if (apparent) { label(dc,208,280,29,LIME,tr("Feels like · shade","Hőérzet · árnyék")); }
         else {
-            var x=208-(width(dc,weather[c],32)+56)/2;
+            var x=208-(width(dc,conditionName(c),32)+56)/2;
             symbol(dc,x+21,278,c);
-            label(dc,236,280,32,WHITE,weather[c]);
+            label(dc,236,280,32,WHITE,conditionName(c));
         }
         var rain=decimal(data["p"][step])+" mm";
         var wind=data["wind"]==null ? "—" : data["wind"][step]+" km/h";
@@ -201,7 +195,7 @@ class Forecast extends WeatherState {
             hourLabel(dc,k,base,x,305);
         }
         dc.setPenWidth(1);
-        label(dc,208,342,20,MUTED,"Csapadék · 6 óra");
+        label(dc,208,342,20,MUTED,tr("Precipitation · 6 h","Csapadék · 6 óra"));
     }
     function outlook(dc) {
         var first=step/20*5,t=data["t"],lo=[],hi=[],min=99999,max=-99999;
@@ -215,7 +209,7 @@ class Forecast extends WeatherState {
         label(dc,208,102,26,LIME,dateTag(info(first*4+1))+" – "+dateTag(info(first*4+17)));
         for (var r=0;r<5;r++) {
             var day=first+r,y=143+37*r,span=greater(100,max-min);
-            label(dc,61,y,22,WHITE,days[info(day*4+1).day_of_week]);
+            label(dc,61,y,22,WHITE,(hungarian ? daysHU : daysEN)[info(day*4+1).day_of_week]);
             label(dc,107,y,24,WHITE,Math.round(lo[r]/100.0).toNumber()+"°");
             ink(dc,TRACK); dc.fillRoundedRectangle(136,y-5,94,10,5);
             var start=136+86*(lo[r]-min)/span;
@@ -250,17 +244,17 @@ class Forecast extends WeatherState {
         dc.setPenWidth(1);
     }
     function windPage(dc) {
-        label(dc,208,101,27,LIME,"Szél · "+dateTag(info(step))+" · "+clock(info(step)));
-        if (data["wind"]==null) { label(dc,208,208,28,WHITE,"Nincs széladat"); return; }
+        label(dc,208,101,27,LIME,tr("Wind · ","Szél · ")+dateTag(info(step))+" · "+clock(info(step)));
+        if (data["wind"]==null) { label(dc,208,208,28,WHITE,tr("Wind unavailable","Nincs széladat")); return; }
         var w=data["wind"][step],deg=data["bearing"][step];
-        var dirs=["Északi","Északkeleti","Keleti","Délkeleti","Déli","Délnyugati","Nyugati","Északnyugati"];
+        var dirs=hungarian ? windsHU : windsEN;
         var dir=dirs[((deg*2+45)/90)%8]+" · "+deg+"°";
         label(dc,159,165,w>99 ? 85 : 103,WHITE,w.toString());
         label(dc,278,162,36,WHITE,"km/h");
         if (w>0) {
             arrow(dc,230-width(dc,dir,30)/2-34,226,deg,18);
             label(dc,230,226,30,WHITE,dir);
-        } else { label(dc,208,226,30,WHITE,"Szélcsend"); }
+        } else { label(dc,208,226,30,WHITE,tr("Calm","Szélcsend")); }
         var base=step-step%4;
         for (var j=0;j<4;j++) {
             var k=base+j,x=94+76*j;
@@ -273,18 +267,18 @@ class Forecast extends WeatherState {
 
     function uvPage(dc) {
         var day=env.day;
-        label(dc,208,102,28,LIME,"UV-index · "+dateTag(info(step)));
+        label(dc,208,102,28,LIME,tr("UV index · ","UV-index · ")+dateTag(info(step)));
         if (day==null) {
-            label(dc,208,203,32,WHITE,env.loading ? "Betöltés…" : "Nincs UV-adat");
+            label(dc,208,203,32,WHITE,env.loading ? tr("Loading…","Betöltés…") : tr("UV unavailable","Nincs UV-adat"));
             label(dc,208,255,22,MUTED,"Open-Meteo");
             return;
         }
         var peak=day["peak"],at=day["at"],values=day["values"];
-        var risk=peak<300 ? "Alacsony" : peak<600 ? "Mérsékelt" : peak<800 ? "Magas" : peak<1100 ? "Nagyon magas" : "Extrém";
+        var risk=peak<300 ? tr("Low","Alacsony") : peak<600 ? tr("Moderate","Mérsékelt") : peak<800 ? tr("High","Magas") : peak<1100 ? tr("Very high","Nagyon magas") : tr("Extreme","Extrém");
         var col=peak<300 ? LIME : peak<600 ? 0xFFDD45 : peak<800 ? 0xFF993C : peak<1100 ? 0xFF6060 : 0xD6B2FF;
         label(dc,129,156,peak>=1000 ? 64 : 79,WHITE,decimal(peak));
         label(dc,286,155,risk.length()>10 ? 25 : 31,col,risk);
-        label(dc,208,207,24,WHITE,peak==0 ? "Napi csúcs" : "Napi csúcs · "+at.format("%02d")+":00");
+        label(dc,208,207,24,WHITE,peak==0 ? tr("Daily peak","Napi csúcs") : tr("Daily peak · ","Napi csúcs · ")+at.format("%02d")+":00");
         var first=0,last=23;
         while (first<7 && values[first]==0) { first++; }
         while (last>17 && values[last]==0) { last--; }
@@ -296,8 +290,8 @@ class Forecast extends WeatherState {
             if (i==at && peak>0) { ink(dc,WHITE); dc.fillCircle(x,278-h,5); }
             if (i%(dx<20 ? 4 : 2)==0) { label(dc,x,296,19,MUTED,i.format("%02d")); }
         }
-        label(dc,135,325,22,WHITE,"Kel "+day["rise"]);
-        label(dc,262,325,22,WHITE,"Nyugszik "+day["set"]);
-        label(dc,208,349,17,MUTED,env.failed ? "Open-Meteo · mentett" : "Open-Meteo");
+        label(dc,135,325,22,WHITE,tr("Sunrise ","Kel ")+day["rise"]);
+        label(dc,262,325,22,WHITE,tr("Sunset ","Nyugszik ")+day["set"]);
+        label(dc,208,349,17,MUTED,env.failed ? tr("Open-Meteo · cached","Open-Meteo · mentett") : "Open-Meteo");
     }
 }

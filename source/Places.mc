@@ -73,7 +73,8 @@ function favIndex(list,p) {
 function utcStamp(value) {
     if (value==null) { return "—"; }
     var t=Gregorian.utcInfo(new Time.Moment(value),Time.FORMAT_SHORT);
-    return t.month.format("%02d")+"."+t.day.format("%02d")+"  "+t.hour.format("%02d")+":"+t.min.format("%02d")+" UTC";
+    var date=hungarian ? t.month.format("%02d")+"."+t.day.format("%02d") : monthsEN[t.month]+" "+t.day;
+    return date+"  "+t.hour.format("%02d")+":"+t.min.format("%02d")+" UTC";
 }
 
 function showPlaces(view) {
@@ -86,27 +87,29 @@ class PlacesDelegate extends WatchUi.Menu2InputDelegate {
     function initialize(v) {
         Menu2InputDelegate.initialize();
         view=v;
-        menu=new WatchUi.Menu2({:title=>"Helyszín"});
+        menu=new WatchUi.Menu2({:title=>tr("Location","Helyszín")});
         favourites=Saved.getValue("favorites");
         if (favourites==null) { favourites=[]; }
         rows=favourites.size()>0 ? favourites : WatchUi.loadResource(getCities()[0]).slice(0,8);
         addActions();
         if (view.place!=null) {
             var remove=favIndex(favourites,view.place)>=0;
-            menu.addItem(new WatchUi.MenuItem(remove ? "Kedvenc törlése" : "Mentés",view.place[3],:save,null));
+            menu.addItem(new WatchUi.MenuItem(remove ? tr("Remove favourite","Kedvenc törlése") : tr("Save favourite","Mentés"),view.place[3],:save,null));
             extras++;
         }
-        menu.addItem(new WatchUi.MenuItem("Információ","Adatfrissítés",:info,null));
+        menu.addItem(new WatchUi.MenuItem(tr("Information","Információ"),tr("Forecast updates","Adatfrissítés"),:info,null));
+        extras++;
+        menu.addItem(new WatchUi.MenuItem(tr("Language","Nyelv"),languageName(languageChoice()),:language,null));
         extras++;
         addPlaces();
     }
     function addActions() {
-        menu.addItem(new WatchUi.MenuItem("Jelenlegi hely","GPS",:gps,null));
-        menu.addItem(new WatchUi.MenuItem("Keresés",null,:search,null));
+        menu.addItem(new WatchUi.MenuItem(tr("Current location","Jelenlegi hely"),"GPS",:gps,null));
+        menu.addItem(new WatchUi.MenuItem(tr("Search","Keresés"),null,:search,null));
     }
     function addPlaces() {
         for (var j=0;j<rows.size();j++) {
-            menu.addItem(new WatchUi.MenuItem(rows[j][3],rows==favourites ? "Kedvenc · "+rows[j][4] : rows[j][4],j,null));
+            menu.addItem(new WatchUi.MenuItem(rows[j][3],rows==favourites ? tr("Favourite · ","Kedvenc · ")+rows[j][4] : rows[j][4],j,null));
         }
     }
     function results(matches) {
@@ -116,7 +119,7 @@ class PlacesDelegate extends WatchUi.Menu2InputDelegate {
         for (var j=rows.size()+1+extras;j>=2;j--) { menu.deleteItem(j); }
         extras=0;
         rows=matches;
-        menu.setTitle(rows.size()==0 ? "Nincs találat" : "Találatok");
+        menu.setTitle(rows.size()==0 ? tr("No matches","Nincs találat") : tr("Results","Találatok"));
         addPlaces();
         menu.setFocus(rows.size()==0 ? 1 : 2);
         WatchUi.requestUpdate();
@@ -127,14 +130,23 @@ class PlacesDelegate extends WatchUi.Menu2InputDelegate {
             WatchUi.pushView(new WatchUi.TextPicker(""),new SearchDelegate(self),WatchUi.SLIDE_UP);
             return;
         }
+        if (id==:language) {
+            var languages=new WatchUi.Menu2({:title=>"Language / Nyelv"});
+            for (var n=0;n<3;n++) {
+                languages.addItem(new WatchUi.MenuItem(languageName(n),null,n,null));
+            }
+            languages.setFocus(languageChoice());
+            WatchUi.switchToView(languages,new LanguageDelegate(),WatchUi.SLIDE_IMMEDIATE);
+            return;
+        }
         if (id==:info) {
-            var info=new WatchUi.Menu2({:title=>"Információ"});
+            var info=new WatchUi.Menu2({:title=>tr("Information","Információ")});
             var run=view.data==null ? null : view.data["start"];
             info.addItem(new WatchUi.MenuItem("AIFS Single 2.0",utcStamp(run),:run,null));
-            info.addItem(new WatchUi.MenuItem("Letöltve",utcStamp(run==null ? null : Saved.getValue("checked")),:sync,null));
-            info.addItem(new WatchUi.MenuItem("UV és napidők","Open-Meteo",:uv,null));
-            info.addItem(new WatchUi.MenuItem("Csapadék","Előző 6 óra",:rain,null));
-            info.addItem(new WatchUi.MenuItem("WeatherLab","Kísérleti előrejelzés",:about,null));
+            info.addItem(new WatchUi.MenuItem(tr("Downloaded","Letöltve"),utcStamp(run==null ? null : Saved.getValue("checked")),:sync,null));
+            info.addItem(new WatchUi.MenuItem(tr("UV and daylight","UV és napidők"),"Open-Meteo",:uv,null));
+            info.addItem(new WatchUi.MenuItem(tr("Precipitation","Csapadék"),tr("Previous 6 hours","Előző 6 óra"),:rain,null));
+            info.addItem(new WatchUi.MenuItem("WeatherLab",tr("Experimental forecast","Kísérleti előrejelzés"),:about,null));
             WatchUi.pushView(info,new WatchUi.Menu2InputDelegate(),WatchUi.SLIDE_UP);
             return;
         }
@@ -161,4 +173,15 @@ class SearchDelegate extends WatchUi.TextPickerDelegate {
         return true;
     }
     function onCancel() { return true; }
+}
+
+
+class LanguageDelegate extends WatchUi.Menu2InputDelegate {
+    function initialize() { Menu2InputDelegate.initialize(); }
+    function onSelect(item) {
+        Saved.setValue("language",item.getId());
+        loadLanguage();
+        WatchUi.popView(WatchUi.SLIDE_IMMEDIATE);
+        WatchUi.requestUpdate();
+    }
 }

@@ -11,7 +11,7 @@ using Toybox.Application.Storage as Store;
 (:glance)
 class WeatherLab extends Application.AppBase {
     var view;
-    function initialize() { AppBase.initialize(); }
+    function initialize() { AppBase.initialize(); loadLanguage(); }
     function getGlanceView() { return [new WeatherGlance()]; }
     function getInitialView() {
         view=new Forecast();
@@ -49,6 +49,11 @@ class WeatherState extends WatchUi.View {
     var pinned=false, clockTimer, visible=false;
     var timer, locating=false, requestId=0;
     function initialize() { View.initialize(); env=new Environment(); }
+    function statusText() {
+        if (status==:noGps) { return tr("No GPS","Nincs GPS"); }
+        if (status==:loading) { return tr("Updating…","Frissítés…"); }
+        return status;
+    }
     function onShow() {
         visible=true;
         if (started) { syncClock(); return; }
@@ -115,7 +120,7 @@ class WeatherState extends WatchUi.View {
     }
     function timeout() as Void {
         stopGps();
-        status="Nincs GPS";
+        status=:noGps;
         WatchUi.requestUpdate();
     }
     function fix(info as Position.Info) as Void {
@@ -149,7 +154,7 @@ class WeatherState extends WatchUi.View {
         stopGps();
         place=row;
         Store.setValue(manual ? "manual" : "lastGps",place);
-        status="Frissítés…";
+        status=:loading;
         restore();
         requestId++;
         var req=new PointRequest(self,requestId);
