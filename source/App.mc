@@ -18,7 +18,7 @@ class WeatherLab extends Application.AppBase {
         return [view,new Controls(view)];
     }
     function onStop(state) {
-        if (view!=null) { view.stopGps(); }
+        if (view!=null) { view.stopGps(); view.stopClock(); }
     }
 }
 
@@ -45,14 +45,52 @@ function valid(data,place) {
 class WeatherState extends WatchUi.View {
     var data, place, page=0, step=0, browsing=false, status="", started=false;
     var env, feeling=false;
+    // Button browsing and a manually selected forecast are independent.
+    var pinned=false, clockTimer, visible=false;
     var timer, locating=false, requestId=0;
     function initialize() { View.initialize(); env=new Environment(); }
     function onShow() {
-        if (started) { return; }
+        visible=true;
+        if (started) { syncClock(); return; }
         started=true;
         var selected=Store.getValue("manual");
         if (selected!=null) { choose(selected,true); }
         else { locate(); }
+    }
+    function onHide() { visible=false; stopClock(); }
+    function stopClock() {
+        if (clockTimer!=null) { clockTimer.stop(); clockTimer=null; }
+    }
+    function syncClock() as Void {
+        stopClock();
+        if (data==null) { return; }
+        var now=Time.now().value();
+        var current=forecastStep(data,now);
+        if (pinned && step==current) {
+            pinned=false;
+            WatchUi.requestUpdate();
+        }
+        if (!pinned && step!=current) {
+            step=current;
+            loadDay();
+            WatchUi.requestUpdate();
+        }
+        // The forecast at the exact six-hour endpoint remains selected
+        // through that second, matching forecastStep and the glance.
+        if (visible && current<59) {
+            var seconds=data["start"]+(current+1)*21600+1-now;
+            clockTimer=new Timer.Timer();
+            clockTimer.start(method(:syncClock),lesser(21601,greater(1,seconds))*1000,false);
+        }
+    }
+    function away() {
+        return data!=null && step!=forecastStep(data,Time.now().value());
+    }
+    function backToNow() {
+        browsing=false;
+        currentStep();
+        loadDay();
+        WatchUi.requestUpdate();
     }
     function stopGps() {
         if (locating) {
@@ -101,9 +139,10 @@ class WeatherState extends WatchUi.View {
         WatchUi.requestUpdate();
     }
     function currentStep() {
-        step=0;
+        pinned=false; stopClock(); step=0;
         if (data!=null) {
             step=forecastStep(data,Time.now().value());
+            syncClock();
         }
     }
     function choose(row,manual) {
@@ -120,10 +159,14 @@ class WeatherState extends WatchUi.View {
     function received(id,code,body) {
         if (id!=requestId) { return; }
         if (code==200 && valid(body,place) && (data==null || body["start"]>=data["start"])) {
+            var selected=pinned && data!=null ? data["start"]+(step+1)*21600 : null;
             data=body;
             savePoint(data);
             status="";
-            if (!browsing) { currentStep(); }
+            if (selected!=null && selected>data["start"] && selected<=data["start"]+60*21600) {
+                step=forecastStep(data,selected);
+                syncClock();
+            } else { currentStep(); }
             loadDay();
         } else { status="Offline"; }
         WatchUi.requestUpdate();
@@ -135,8 +178,14 @@ class WeatherState extends WatchUi.View {
     }
     function move(delta) {
         if (data==null) { return; }
-        if (page==4) { step=((step/20+delta+3)%3)*20; }
+        if (page==4) {
+            var block=(step/20+delta+3)%3;
+            var current=forecastStep(data,Time.now().value());
+            step=block==current/20 ? current : block*20;
+        }
         else { step=(step+delta*(page==3 ? 4 : 1)+60)%60; }
+        pinned=away();
+        syncClock();
         loadDay();
         WatchUi.requestUpdate();
     }
@@ -167,8 +216,9 @@ class Controls extends WatchUi.BehaviorDelegate {
         return true;
     }
     function onBack() {
-        if (!view.browsing) { return false; }
-        view.browsing=false; WatchUi.requestUpdate(); return true;
+        if (!view.browsing && !view.away()) { return false; }
+        view.backToNow();
+        return true;
     }
     function change(delta) {
         if (view.browsing) { view.move(delta); }
@@ -187,7 +237,14 @@ class Controls extends WatchUi.BehaviorDelegate {
         return change(dir==WatchUi.SWIPE_UP ? 1 : -1);
     }
     function onTap(event) {
-        var y=event.getCoordinates()[1];
+        var xy=event.getCoordinates();
+        return tapAt(xy[0],xy[1]);
+    }
+    function tapAt(x,y) {
+        if (y>=354 && x>=93 && x<=323 && view.away()) {
+            view.backToNow();
+            return true;
+        }
         if (y<90) { return onMenu(); }
         if (view.page==0 && view.data!=null && y>=130 && y<=265 && view.data["feels"]!=null) {
             view.feeling=!view.feeling; WatchUi.requestUpdate(); return true;

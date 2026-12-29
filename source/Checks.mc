@@ -14,13 +14,13 @@ function cities(logger) {
 (:test)
 function paging(logger) {
     var v=new Forecast();
-    v.data={};
+    v.data={"start"=>Toybox.Time.now().value()-1000};
     var c=new Controls(v);
     c.onNextPage();
     Test.assertEqual(v.page,1);
     c.onSelect(); c.onNextPage();
     Test.assertEqual(v.step,1);
-    c.onBack(); c.onNextPage();
+    c.onSelect(); c.onNextPage();
     Test.assertEqual(v.page,2);
     c.onNextPage(); Test.assertEqual(v.page,3);
     v.move(1); Test.assertEqual(v.step,5);
@@ -174,5 +174,51 @@ function savedPlaces(logger) {
     Test.assertEqual(favIndex([p,q],q),1);
     Test.assertEqual(favIndex([p],q),-1);
     Test.assertEqual(utcStamp(1798416000),"12.28  00:00 UTC");
+    return true;
+}
+
+(:test)
+function returnToNow(logger) {
+    var v=new Forecast();
+    var c=new Controls(v);
+    var now=Toybox.Time.now().value();
+    Test.assert(!c.onBack());
+    v.data={"start"=>now-50000};
+    v.currentStep();
+    Test.assertEqual(v.step,2);
+    for (var i=0;i<5;i++) {
+        v.page=i;
+        v.browsing=i!=0;
+        v.move(1);
+        Test.assert(v.away() && v.pinned);
+        Test.assert(c.onBack());
+        Test.assertEqual(v.page,i);
+        Test.assertEqual(v.step,2);
+        Test.assert(!v.pinned && !v.browsing && !c.onBack());
+        v.move(-1);
+        Test.assert(c.tapAt(208,375));
+        Test.assertEqual(v.step,2);
+        Test.assertEqual(v.page,i);
+    }
+    v.page=1;
+    c.onSelect(); c.onNextPage(); c.onSelect();
+    Test.assert(!v.browsing && v.pinned);
+    c.onNextPage();
+    Test.assertEqual(v.step,3);
+    Test.assert(c.onBack());
+    Test.assertEqual(v.step,2);
+    v.data["start"]=now-68000;
+    v.syncClock();
+    Test.assertEqual(v.step,3);
+    v.move(1);
+    v.data["start"]=now-90000;
+    v.syncClock();
+    Test.assert(!v.pinned);
+    v.data["start"]=now-112000;
+    v.syncClock();
+    Test.assertEqual(v.step,5);
+    v.page=4;
+    v.move(1); v.move(1); v.move(1);
+    Test.assertEqual(v.step,5);
     return true;
 }

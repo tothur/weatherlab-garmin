@@ -95,7 +95,14 @@ class Forecast extends WeatherState {
         else { outlook(dc); }
         var note=status;
         if (Time.now().value()>data["start"]+129600) { note="Régi adat"; }
-        if (!note.equals("") || browsing) {
+        if (away()) {
+            var warning=!note.equals("");
+            var x=warning ? 259 : 208;
+            ink(dc,LIME);
+            dc.fillRoundedRectangle(x-44,359,88,32,16);
+            label(dc,x,375,22,0,"MOST");
+            if (warning) { label(dc,158,375,19,WHITE,note); }
+        } else if (!note.equals("") || browsing) {
             label(dc,208,373,20,LIME,note.equals("") ? "‹   Böngészés   ›" : note);
         } else {
             for (var i=0;i<5;i++) {
